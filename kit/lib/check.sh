@@ -18,5 +18,9 @@ grep -q '^CapEff:[[:space:]]*0*$' /proc/self/status;           point "aucun pouv
 [ "$(code '%{http_connect}' https://example.com)" = 403 ];     point "site non autorise refuse" $?
 [ "$(code '%{http_code}' https://api.nuget.org/v3/index.json)" = 200 ]; point "NuGet joignable" $?
 [ "$(code '%{http_code}' https://registry.npmjs.org/)" = 200 ];  point "npm joignable" $?
-timeout 5 bash -c '</dev/tcp/sql/1433' 2>/dev/null;            point "SQL Server joignable" $?
+if [ "${HAS_DB:-1}" = 1 ]; then
+  timeout 5 bash -c '</dev/tcp/sql/1433' 2>/dev/null;          point "SQL Server joignable" $?
+else
+  ! timeout 5 bash -c '</dev/tcp/sql/1433' 2>/dev/null;        point "SQL Server injoignable (boite sans base)" $?
+fi
 exit $fails

@@ -46,8 +46,9 @@ try {
     $client.Dispose()
 }
 
-# Droits du compte SQL
-$query = @"
+# Droits du compte SQL (boite sans base : rien a controler)
+if ($db) {
+    $query = @"
 SET NOCOUNT ON;
 EXECUTE AS LOGIN = N'$login';
 IF IS_SRVROLEMEMBER('sysadmin') = 1 OR IS_SRVROLEMEMBER('dbcreator') = 1 THROW 50001, 'droits excessifs', 1;
@@ -57,16 +58,19 @@ IF EXISTS (SELECT 1 FROM sys.databases WHERE database_id > 4 AND name <> N'$db' 
 REVERT;
 GO
 "@
-Push-Location (Join-Path $Root 'transverse')
-try {
-    Send-ToCommand $query { $input | docker compose exec -T sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b } | Out-Null
-    Test-Point 'compte SQL limite a sa base' ($LASTEXITCODE -eq 0)
-} finally {
-    Pop-Location
+    Push-Location (Join-Path $Root 'transverse')
+    try {
+        Send-ToCommand $query { $input | docker compose exec -T sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b } | Out-Null
+        Test-Point 'compte SQL limite a sa base' ($LASTEXITCODE -eq 0)
+    } finally {
+        Pop-Location
+    }
+} else {
+    Write-Host 'OK   boite sans base SQL'
 }
 
 # Vu depuis la boite
-$inBox = (Read-Text (Join-Path $PSScriptRoot 'lib\check.sh')) -replace "`r", ''
+$inBox = "HAS_DB=$(if ($db) { 1 } else { 0 })`n" + ((Read-Text (Join-Path $PSScriptRoot 'lib\check.sh')) -replace "`r", '')
 Push-Location $project
 try {
     Send-ToCommand $inBox { $input | docker compose exec -T dev bash -s }

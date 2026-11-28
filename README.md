@@ -211,7 +211,7 @@ Un nom déjà pris par une base qui n'a pas été créée par ce kit est refusé
 
 ## Ajouter une application
 
-À lancer après « Ajouter une base de données » :
+À lancer après « Ajouter une base de données ». Sans base créée par `create_db.ps1`, la boîte est créée **sans base SQL** : SQL Server n'est pas relié à son réseau et la chaîne de connexion reste vide.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File create_app_container.ps1 -Name monprojet -Git github
@@ -220,7 +220,7 @@ powershell -ExecutionPolicy Bypass -File create_app_container.ps1 -Name monproje
 | Paramètre | Par défaut | Rôle |
 |---|---|---|
 | `-Name` | (obligatoire) | Nom du projet : dossier `dev-infra\<nom>`, conteneurs, volumes. |
-| `-Database` | le nom du projet | Base créée par `create_db.ps1`. Une base ne sert qu'à une boîte. |
+| `-Database` | le nom du projet | Base créée par `create_db.ps1`. Une base ne sert qu'à une boîte. Absente : boîte sans base. |
 | `-Git` | `none` | Domaine Git à ouvrir pour cloner : `github` (github.com), `azure` (dev.azure.com) ou `none`. |
 | `-UiPort` | premier libre à partir de 4200 | Port de l'interface Angular sur Windows. |
 | `-ApiPort` | premier libre à partir de 5075 | Port de l'API sur Windows. |
@@ -229,9 +229,9 @@ powershell -ExecutionPolicy Bypass -File create_app_container.ps1 -Name monproje
 
 Ce que fait le script :
 
-1. **Vérifie** que la base existe, que les noms Docker sont libres et que les ports sont disponibles.
-2. **Crée `dev-infra\monprojet`** à partir du modèle. Le `.env` y reçoit les ports et le compte SQL de la base.
-3. **Crée le réseau interne `dev-monprojet`** et y relie SQL Server, qui est coupé quelques secondes.
+1. **Vérifie** que les noms Docker sont libres et que les ports sont disponibles. Si la base n'a pas de fichier `transverse\databases\<base>.env`, annonce une boîte sans base.
+2. **Crée `dev-infra\monprojet`** à partir du modèle. Le `.env` y reçoit les ports et le compte SQL de la base (vide sans base).
+3. **Crée le réseau interne `dev-monprojet`** et y relie SQL Server, qui est coupé quelques secondes. Sans base, le réseau est créé sans SQL Server.
 4. **Construit et démarre la boîte et sa passerelle.** La première fois, cela prend plusieurs minutes.
 5. **Contrôle l'isolation** (23 points).
 6. **Prépare la connexion VS Code** avec `configure_plugins_vscode.ps1`, puis affiche les adresses.
@@ -246,6 +246,44 @@ La boîte contient :
 Dans la boîte, l'application lit sa base dans la variable `ConnectionStrings__DefaultConnection`, déjà renseignée.
 
 Pour travailler dans la boîte, voir « Se connecter avec VS Code ».
+
+## Rattacher le container de dev à un container transverse
+
+Pour une boîte créée sans base, quand la base est créée ensuite. Le kit crée la base ; le rattachement se fait à la main, depuis `dev-infra` (exemple avec `monprojet`).
+
+1. **Créer la base :**
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File create_db.ps1 -Name monprojet
+   ```
+
+2. **Renseigner la base dans `monprojet\.env`**, avec les valeurs de `transverse\databases\monprojet.env` :
+
+   ```
+   DB_NAME=monprojet
+   DB_LOGIN=monprojet_app
+   APP_SQL_PASSWORD='<DB_PASSWORD de transverse\databases\monprojet.env>'
+   ```
+
+3. **Brancher SQL Server sur le réseau de la boîte**, sous le nom `sql` attendu par la chaîne de connexion (depuis `transverse`) :
+
+   ```powershell
+   docker network connect --alias sql dev-monprojet (docker compose ps -q sql)
+   ```
+
+4. **Redémarrer la boîte** pour qu'elle relise son `.env` (depuis `monprojet`) :
+
+   ```powershell
+   docker compose up -d
+   ```
+
+5. **Contrôler** : `check.ps1 -Name monprojet` vérifie alors les droits du compte SQL et que SQL Server est joignable.
+
+À savoir :
+
+- **Le branchement tient aux redémarrages, pas à une recréation du conteneur SQL** (changement de `transverse\.env`, nouvelle image, `create_app_container.ps1` d'un autre projet). Refaites alors l'étape 3.
+- **N'ajoutez pas `transverse\networks\monprojet.yaml`** : le réseau `dev-monprojet` a été créé hors du compose transverse, qui refuserait de le reprendre.
+- `remove_project.ps1` lit `DB_NAME` dans le `.env` : la base est supprimée avec la boîte, sauf avec `-KeepDatabase`.
 
 ## Cloner le dépôt
 
@@ -552,12 +590,12 @@ Ce que fait le script : il vérifie 23 points, vus de Windows et de l'intérieur
 - réseau interne sans Internet ;
 - ports limités à `127.0.0.1` ;
 - Docker Desktop 4.44.3 ou plus récent, API Docker ni exposée sur `localhost:2375`, ni joignable depuis la boîte ou la passerelle ;
-- compte SQL limité à sa base ;
+- compte SQL limité à sa base (point sauté pour une boîte sans base) ;
 - utilisateur ordinaire, sans `sudo` ni Docker ;
 - pas d'accès direct à Internet, ni de résolution DNS externe ;
 - Windows injoignable ;
 - site non autorisé refusé ;
-- NuGet, npm et SQL joignables.
+- NuGet, npm et SQL joignables (SQL au contraire injoignable pour une boîte sans base).
 
 Le code de sortie vaut 0 si tout est conforme. À lancer après toute modification faite à la main.
 

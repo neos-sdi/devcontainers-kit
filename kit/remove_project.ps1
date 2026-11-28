@@ -32,14 +32,20 @@ $hasBox = Test-Path $envFile
 if ((Test-Path $project) -and -not $hasBox) { throw "Le dossier $Name n a pas de .env : il n a pas ete cree par create_app_container.ps1, rien n est supprime." }
 $db = $Name
 if ($hasBox) { $db = Get-EnvValue $envFile 'DB_NAME' }
-Assert-ProjectName $db
-$dbFile = Join-Path $sqlDir "databases\$db.env"
-$login = "${db}_app"
-foreach ($other in @(Get-ChildItem (Join-Path $Root '*\.env') -ErrorAction SilentlyContinue)) {
-    $owner = Split-Path -Leaf $other.DirectoryName
-    if ($owner -cne $Name -and (Get-EnvValue $other.FullName 'DB_NAME') -ceq $db) { $KeepDatabase = $true; Write-Host "La base $db sert aussi a $owner : elle est gardee." }
+# DB_NAME vide : boite creee sans base, aucune base a supprimer.
+$withDb = $false
+$dbFile = ''
+$login = ''
+if ($db) {
+    Assert-ProjectName $db
+    $dbFile = Join-Path $sqlDir "databases\$db.env"
+    $login = "${db}_app"
+    foreach ($other in @(Get-ChildItem (Join-Path $Root '*\.env') -ErrorAction SilentlyContinue)) {
+        $owner = Split-Path -Leaf $other.DirectoryName
+        if ($owner -cne $Name -and (Get-EnvValue $other.FullName 'DB_NAME') -ceq $db) { $KeepDatabase = $true; Write-Host "La base $db sert aussi a $owner : elle est gardee." }
+    }
+    $withDb = (-not $KeepDatabase) -and (Test-Path $dbFile)
 }
-$withDb = (-not $KeepDatabase) -and (Test-Path $dbFile)
 
 $volumes = @(docker volume ls --format '{{.Name}}' | Where-Object { @("$Name-code", "$Name-home") -contains $_ })
 $networks = @(docker network ls --format '{{.Name}}' | Where-Object { @("$Name-outside", "dev-$Name") -contains $_ })
@@ -74,7 +80,7 @@ if ($images.Count) { Write-Host "  Images     : $($images -join ', ')" }
 if (Test-Path $project) { Write-Host "  Dossier    : $project" }
 if (Test-Path $netFile) { Write-Host "  Reseau SQL : transverse\networks\$Name.yaml (SQL coupe quelques secondes)" }
 if ($withDb) { Write-Host "  SQL        : base(s) $($dbObjects -join ', '), compte $login, transverse\databases\$db.env" }
-elseif (Test-Path $dbFile) { Write-Host "  Base $db gardee." }
+elseif ($dbFile -and (Test-Path $dbFile)) { Write-Host "  Base $db gardee." }
 foreach ($line in $unsaved) { Write-Host "  ATTENTION  $line" -ForegroundColor Red }
 Write-Host ''
 $answer = Read-Host "Pour confirmer, tapez le nom du projet ($Name)"
