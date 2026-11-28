@@ -1,0 +1,13 @@
+# GitHub Copilot CLI
+# 1. Activez la section GitHub voulue dans gateway/allowed-domains.txt
+# 2. Creez un jeton fine-grained : proprietaire = votre compte, permission "Copilot Requests" seulement
+# 3. Renseignez COPILOT_GITHUB_TOKEN dans .env
+# 4. Ajoutez agents/github-copilot.yaml a COMPOSE_FILE, puis : docker compose up -d --build
+services:
+  dev:
+    build:
+      args:
+        COPILOT_CLI_VERSION: "1.0.114"
+    environment:
+      GH_HOST: ${GITHUB_HOST}
+      COPILOT_GITHUB_TOKEN: ${COPILOT_GITHUB_TOKEN:?Renseigner COPILOT_GITHUB_TOKEN dans .env}

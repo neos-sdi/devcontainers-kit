@@ -1,0 +1,73 @@
+# Boite de developpement et passerelle du projet. Les valeurs viennent de .env.
+# Ne jamais ajouter de dossier Windows partage, docker.sock ou privileged.
+name: ${PROJECT}-dev
+
+services:
+  # Seul conteneur relie a Internet, limite a gateway/allowed-domains.txt.
+  gateway:
+    build: ./gateway
+    image: ${PROJECT}-gateway:local
+    init: true
+    restart: unless-stopped
+    environment:
+      UI_PORT: "${UI_PORT}"
+      API_PORT: "${API_PORT}"
+    ports:
+      - "127.0.0.1:${UI_PORT}:${UI_PORT}"
+      - "127.0.0.1:${API_PORT}:${API_PORT}"
+    networks:
+      - project
+      - outside
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    ulimits:
+      nofile: 4096
+
+  dev:
+    build: .
+    image: ${PROJECT}-dev:local
+    hostname: ${PROJECT}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    environment:
+      ConnectionStrings__DefaultConnection: "Server=sql,1433;Database=${DB_NAME};User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD:?Manquant dans .env};Encrypt=True;TrustServerCertificate=True"
+      TEST_SQL_SERVER: "Server=sql,1433;User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      HTTP_PROXY: http://gateway:3128
+      HTTPS_PROXY: http://gateway:3128
+      NO_PROXY: localhost,127.0.0.1,sql,dev
+      http_proxy: http://gateway:3128
+      https_proxy: http://gateway:3128
+      no_proxy: localhost,127.0.0.1,sql,dev
+      NODE_USE_ENV_PROXY: "1"
+      NUGET_CERT_REVOCATION_MODE: offline
+    volumes:
+      - code:/workspace
+      - home:/home/dev
+    networks:
+      - project
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${DEV_MEM_LIMIT:-12g}
+    pids_limit: 2048
+    shm_size: 1g
+
+volumes:
+  code:
+    name: ${PROJECT}-code
+  home:
+    name: ${PROJECT}-home
+
+networks:
+  # Cree par le conteneur transverse (transverse/networks/<projet>.yaml), sans Internet.
+  project:
+    name: dev-${PROJECT}
+    external: true
+  outside:
+    name: ${PROJECT}-outside

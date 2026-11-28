@@ -1,0 +1,13 @@
+# Modele pour un autre outil. Copiez ce fichier sous le nom de l'outil.
+# 1. Dockerfile : ajoutez un bloc ARG + RUN sous "Agents de code", version fixee
+# 2. gateway/allowed-domains.txt : ajoutez une section au nom de l'outil
+# 3. .env : ajoutez son jeton, limite au minimum et avec expiration
+# 4. COMPOSE_FILE : ajoutez ce fichier, puis : docker compose up -d --build
+# Ecartez tout outil qui exige docker.sock, un dossier Windows, privileged ou un compte administrateur.
+services:
+  dev:
+    build:
+      args:
+        NOM_OUTIL_VERSION: "1.2.3"
+    environment:
+      NOM_OUTIL_TOKEN: ${NOM_OUTIL_TOKEN:?Renseigner NOM_OUTIL_TOKEN dans .env}

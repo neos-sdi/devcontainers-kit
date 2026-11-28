@@ -1,0 +1,13 @@
+# Claude Code
+# 1. Activez la section CLAUDE CODE dans gateway/allowed-domains.txt
+# 2. Ajoutez agents/claude-code.yaml a COMPOSE_FILE, puis : docker compose up -d --build
+# 3. Dans la boite : claude, puis suivez la connexion
+services:
+  dev:
+    build:
+      args:
+        CLAUDE_CODE_VERSION: "2.1.331"
+    environment:
+      DISABLE_AUTOUPDATER: "1"
+      DISABLE_TELEMETRY: "1"
+      DISABLE_ERROR_REPORTING: "1"

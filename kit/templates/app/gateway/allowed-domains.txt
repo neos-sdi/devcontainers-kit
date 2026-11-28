@@ -1,0 +1,66 @@
+# Retirez le # devant les domaines voulus, puis : docker compose up -d --build gateway
+# Un point initial inclut les sous-domaines.
+
+# ===== PAQUETS : actif =====
+api.nuget.org
+registry.npmjs.org
+
+# ===== DOCUMENTATION : actif =====
+learn.microsoft.com
+angular.dev
+material.angular.dev
+rxjs.dev
+www.typescriptlang.org
+developer.mozilla.org
+playwright.dev
+vitest.dev
+tailwindcss.com
+docs.github.com
+
+# ===== GITHUB ENTREPRISE (*.ghe.com) : Git et Copilot =====
+#.mon-entreprise.ghe.com
+
+# ===== GITHUB.COM : Git (clone a la main) =====
+#github.com
+#api.github.com
+
+# ===== AZURE DEVOPS : Git (clone a la main) =====
+#dev.azure.com
+
+# ===== AZURE ARTIFACTS : flux NuGet et npm prives d'Azure DevOps =====
+#pkgs.dev.azure.com
+
+# ===== GITHUB COPILOT avec GitHub.com (decommenter aussi GITHUB.COM) =====
+#.githubcopilot.com
+#github.githubassets.com
+#avatars.githubusercontent.com
+#copilot-proxy.githubusercontent.com
+#origin-tracker.githubusercontent.com
+
+# ===== SDK COPILOT POUR .NET, compilation (decommenter aussi github.com) =====
+#release-assets.githubusercontent.com
+#objects.githubusercontent.com
+
+# ===== CLAUDE CODE =====
+#api.anthropic.com
+#claude.ai
+#claude.com
+#platform.claude.com
+#sso.claude.com
+#code.claude.com
+
+# ===== CLAUDE, connecteurs claude.ai (agissent hors de la boite) =====
+#mcp-proxy.anthropic.com
+
+# ===== AZURE : connexion et modeles =====
+#login.microsoftonline.com
+#management.azure.com
+#ma-ressource.services.ai.azure.com
+
+# ===== SONARQUBE =====
+#sonar.exemple.com
+
+# ===== FLUX DE PAQUETS PRIVES =====
+#paquets.exemple.com
+
+# ===== AUTRES OUTILS =====

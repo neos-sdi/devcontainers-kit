@@ -1,0 +1,10 @@
+{
+  "dev.containers.copyGitConfig": false,
+  "dev.containers.gitCredentialHelperConfigLocation": "none",
+  "dev.containers.dockerCredentialHelper": false,
+  "dev.containers.githubCLILoginWithToken": false,
+  "dev.containers.forwardWSLServices": false,
+  "dev.containers.mountWaylandSocket": false,
+  "remote.autoForwardPorts": false,
+  "remote.downloadExtensionsLocally": true
+}
