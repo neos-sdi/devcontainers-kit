@@ -1,0 +1,8 @@
+# Secrets : jamais dans Git
+.env
+*.env
+*.pat
+*.key
+
+# Sauvegardes de bases
+*.bak
