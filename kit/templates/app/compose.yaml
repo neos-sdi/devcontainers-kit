@@ -35,7 +35,7 @@ services:
     depends_on:
       - gateway
     environment:
-      ConnectionStrings__DefaultConnection: "Server=sql,1433;Database=${DB_NAME};User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD:?Manquant dans .env};Encrypt=True;TrustServerCertificate=True"
+      ConnectionStrings__DefaultConnection: "Server=sql,1433;Database=${DB_NAME};User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       TEST_SQL_SERVER: "Server=sql,1433;User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       HTTP_PROXY: http://gateway:3128
       HTTPS_PROXY: http://gateway:3128
