@@ -27,6 +27,9 @@ docs.github.com
 # ===== AZURE DEVOPS : Git (clone a la main) =====
 #dev.azure.com
 
+# ===== GITLAB : Git (clone a la main ; GitLab auto-heberge : son domaine) =====
+#gitlab.com
+
 # ===== AZURE ARTIFACTS : flux NuGet et npm prives d'Azure DevOps =====
 #pkgs.dev.azure.com
 

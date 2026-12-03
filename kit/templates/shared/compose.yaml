@@ -1,0 +1,10 @@
+# Services partages entre boites : un dossier par service dans services/ (copie du catalogue du kit),
+# actives par COMPOSE_FILE dans .env (create_shared.ps1).
+# Le reseau interne de chaque boite est ajoute par networks/<boite>.yaml (attach_box.ps1).
+# Ne jamais ajouter de dossier Windows partage, docker.sock ou privileged.
+name: ${SHARED_NAME:?Lancer create_shared.ps1}
+
+networks:
+  # Acces d'administration depuis Windows (127.0.0.1) ; aucune boite n'y est branchee.
+  admin:
+    name: ${SHARED_NAME}-admin
