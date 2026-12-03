@@ -1,10 +1,12 @@
 # Installe ou retire les agents de code d'une boite : Claude Code, GitHub Copilot CLI, les deux ou aucun.
-# La boite doit deja tourner (create_app_container.ps1). Peut etre relance a volonte.
+# A lancer depuis le dossier de la boite, qui doit tourner (create_box.ps1). Peut etre relance a volonte.
 param(
-    [Parameter(Mandatory = $true)][string]$Name,
+    # Facultatif : le nom vient du .env de la boite.
+    [string]$Name = '',
     [Parameter(Mandatory = $true)][ValidateSet('claude', 'copilot', 'both', 'none')][string]$Agents
 )
 . "$PSScriptRoot\lib\common.ps1"
+$Name = Resolve-ProjectName $Name
 
 $claudeFile = 'agents/claude-code.yaml'
 $copilotFile = 'agents/github-copilot.yaml'

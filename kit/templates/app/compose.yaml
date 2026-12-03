@@ -35,8 +35,6 @@ services:
     depends_on:
       - gateway
     environment:
-      ConnectionStrings__DefaultConnection: "Server=sql,1433;Database=${DB_NAME};User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
-      TEST_SQL_SERVER: "Server=sql,1433;User ID=${DB_LOGIN};Password=${APP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       HTTP_PROXY: http://gateway:3128
       HTTPS_PROXY: http://gateway:3128
       NO_PROXY: localhost,127.0.0.1,sql,dev
@@ -65,9 +63,10 @@ volumes:
     name: ${PROJECT}-home
 
 networks:
-  # Cree par le conteneur transverse (transverse/networks/<projet>.yaml), sans Internet.
+  # Reseau interne de la boite, sans Internet : elle ne sort que par la passerelle.
+  # attach_box.ps1 le rend externe pour y brancher les services partages.
   project:
     name: dev-${PROJECT}
-    external: true
+    internal: true
   outside:
     name: ${PROJECT}-outside

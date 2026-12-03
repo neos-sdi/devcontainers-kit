@@ -1,8 +1,10 @@
 # Prepare la connexion VS Code a une boite : dossier ouvert et extensions installees DANS la boite.
-# Lance par create_app_container.ps1 et agents.ps1 ; peut etre relance a volonte.
+# Lance par create_box.ps1 et agents.ps1 ; peut etre relance a volonte.
 # Ecrit la configuration d'attache de Dev Containers pour l'image <projet>-dev:local.
-param([Parameter(Mandatory = $true)][string]$Name)
+# A lancer depuis le dossier de la boite ; -Name est facultatif.
+param([string]$Name = '')
 . "$PSScriptRoot\lib\common.ps1"
+$Name = Resolve-ProjectName $Name
 
 $project = Get-ProjectPath $Name
 $compose = @((Get-EnvValue (Join-Path $project '.env') 'COMPOSE_FILE') -split ';')

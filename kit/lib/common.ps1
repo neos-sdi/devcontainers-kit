@@ -1,6 +1,6 @@
 # Fonctions communes aux scripts du kit (Windows PowerShell 5.1 ou plus recent).
 $ErrorActionPreference = 'Stop'
-# Dossier dev-infra : ce fichier est dans dev-infra\lib.
+# Dossier racine : celui de la boite (ou du kit, pour create_box.ps1 et create_shared.ps1). Ce fichier est dans <racine>\lib.
 $Root = Split-Path -Parent $PSScriptRoot
 $OutputEncoding = New-Object System.Text.ASCIIEncoding
 
@@ -91,14 +91,25 @@ function Assert-ProjectName([string]$Name) {
     if ($Name -cnotmatch '^[a-z][a-z0-9]{1,29}$') {
         throw 'Le nom doit contenir 2 a 30 minuscules ou chiffres et commencer par une lettre.'
     }
-    if (@('transverse', 'templates', 'lib') -ccontains $Name) { throw "Nom reserve par le kit : $Name" }
+}
+
+# Boite (create_box.ps1) : les scripts sont dans le dossier de la boite, a cote de son .env et de .dev-box.
+function Test-StandaloneBox {
+    return (Test-Path (Join-Path $Root '.dev-box'))
+}
+
+# Nom de la boite, lu dans son .env. -Name, s'il est donne, doit correspondre.
+function Resolve-ProjectName([string]$Name) {
+    if (-not (Test-StandaloneBox)) { throw "A lancer depuis le dossier d une boite creee par create_box.ps1 ($Root n en est pas une)." }
+    $own = Get-EnvValue (Join-Path $Root '.env') 'PROJECT'
+    if (-not $own) { throw 'PROJECT absent du .env de la boite.' }
+    if ($Name -and $Name -cne $own) { throw "Ce dossier est la boite $own, pas $Name." }
+    return $own
 }
 
 function Get-ProjectPath([string]$Name) {
     Assert-ProjectName $Name
-    $path = Join-Path $Root $Name
-    if (-not (Test-Path (Join-Path $path '.env'))) { throw "Boite inconnue : $Name. Lancez create_app_container.ps1." }
-    return $path
+    return $Root
 }
 
 # Dossier utilisateur de VS Code. DEVINFRA_VSCODE_USER permet de viser une autre installation
@@ -110,7 +121,7 @@ function Get-VsCodeUserDir {
 
 # Reglages VS Code requis cote Windows : ceux de templates\app\vscode\settings-windows.json.
 function Get-VsCodeRequiredSettings {
-    $json = Read-Text (Join-Path $Root 'templates\app\vscode\settings-windows.json') | ConvertFrom-Json
+    $json = Read-Text (Join-Path $Root 'vscode\settings-windows.json') | ConvertFrom-Json
     $list = @()
     foreach ($p in $json.PSObject.Properties) {
         if ($p.Value -is [bool]) { $text = "$($p.Value)".ToLowerInvariant() } else { $text = '"' + $p.Value + '"' }
@@ -163,19 +174,9 @@ function Get-GitExposedFiles([string]$GitRoot, [string[]]$Files) {
     return $exposed
 }
 
-# Fichiers secrets types de dev-infra : ils doivent etre ignores si dev-infra est dans un depot Git.
-function Get-DevInfraSecretSamples([string]$DevInfra) {
-    $samples = @(
-        (Join-Path $DevInfra 'transverse\.env'),
-        (Join-Path $DevInfra 'transverse\databases\exemple.env'),
-        (Join-Path $DevInfra 'exemple\.env'),
-        (Join-Path $DevInfra 'backups\exemple.bak')
-    )
-    # Plus les vrais fichiers deja presents.
-    foreach ($pattern in '*\.env', 'transverse\databases\*.env', 'backups\*.bak') {
-        $samples += @(Get-ChildItem (Join-Path $DevInfra $pattern) -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-    }
-    return @($samples | Sort-Object -Unique)
+# Secrets d'une boite ou d'un dossier partage : ils doivent etre ignores s'il est dans un depot Git.
+function Get-SecretFiles([string]$Dir) {
+    return @(@(Join-Path $Dir '.env') + @(Get-ChildItem (Join-Path $Dir 'boxes\*.env') -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }))
 }
 
 function Invoke-Checked([string]$Directory, [scriptblock]$Command, [string]$Failure) {

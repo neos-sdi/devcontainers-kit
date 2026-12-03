@@ -18,9 +18,7 @@ grep -q '^CapEff:[[:space:]]*0*$' /proc/self/status;           point "aucun pouv
 [ "$(code '%{http_connect}' https://example.com)" = 403 ];     point "site non autorise refuse" $?
 [ "$(code '%{http_code}' https://api.nuget.org/v3/index.json)" = 200 ]; point "NuGet joignable" $?
 [ "$(code '%{http_code}' https://registry.npmjs.org/)" = 200 ];  point "npm joignable" $?
-if [ "${HAS_DB:-1}" = 1 ]; then
-  timeout 5 bash -c '</dev/tcp/sql/1433' 2>/dev/null;          point "SQL Server joignable" $?
-else
-  ! timeout 5 bash -c '</dev/tcp/sql/1433' 2>/dev/null;        point "SQL Server injoignable (boite sans base)" $?
-fi
+# Services partages : joignables s'ils sont relies (attach_box.ps1), injoignables sinon.
+# Lignes ecrites par check.ps1 a partir de services/*/service.psd1. Les controles HTTP passent par le proxy : ils verifient aussi NO_PROXY.
+__SHARED_PROBES__
 exit $fails

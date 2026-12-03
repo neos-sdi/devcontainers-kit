@@ -1,0 +1,34 @@
+# OpenBao en mode serveur (stockage integre raft, un seul noeud, dans son volume). Une policy et un jeton par boite (attach_box.ps1).
+# Scelle a chaque redemarrage : unseal.ps1 le descelle avec la cle de .env.
+services:
+  openbao:
+    image: quay.io/openbao/openbao:2.7.3
+    hostname: openbao
+    restart: unless-stopped
+    user: openbao
+    command: ["server"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
+      BAO_LOCAL_CONFIG: '{"storage":{"raft":{"path":"/openbao/file","node_id":"bao1"}},"api_addr":"http://127.0.0.1:8200","cluster_addr":"http://127.0.0.1:8201","listener":[{"tcp":{"address":"0.0.0.0:8200","tls_disable":true}}],"disable_mlock":true,"ui":true}'
+    mem_limit: ${BAO_MEM_LIMIT:-512m}
+    ports:
+      - "127.0.0.1:${BAO_PORT:?Lancer create_shared.ps1}:8200"
+    volumes:
+      - openbao-data:/openbao/file
+    networks:
+      - admin
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Pret des que l'API repond, meme scelle : unseal.ps1 fait la suite.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8200/v1/sys/health?sealedcode=200&uninitcode=200&standbyok=true"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  openbao-data:
+    name: ${SHARED_NAME}-openbao-data

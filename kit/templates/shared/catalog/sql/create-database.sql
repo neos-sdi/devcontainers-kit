@@ -1,4 +1,4 @@
--- Execute par create_db.ps1 avec le compte sa ; peut etre relance sans risque.
+-- Execute par attach_box.ps1 avec le compte sa ; peut etre relance sans risque.
 -- __DB__ et __PASSWORD__ sont remplaces en memoire : le mot de passe n'est jamais ecrit dans ce fichier.
 SET NOCOUNT ON;
 IF DB_ID(N'__DB__') IS NULL
