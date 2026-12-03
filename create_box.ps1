@@ -128,7 +128,7 @@ Boite isolee .NET + Node, creee par create_box.ps1. Tout se lance depuis ce doss
 | Controler l'isolation | ``powershell -ExecutionPolicy Bypass -File check.ps1`` |
 | Agents de code | ``powershell -ExecutionPolicy Bypass -File agents.ps1 -Agents claude`` (ou copilot, both, none) |
 | Regler VS Code (une fois par poste) | ``powershell -ExecutionPolicy Bypass -File configure_vscode.ps1`` |
-| Supprimer la boite | ``docker compose down --volumes --rmi local``, puis supprimer ce dossier |
+| Supprimer la boite | ``docker compose down --volumes --rmi local``, puis supprimer ce dossier. Si elle etait reliee aux services partages : d'abord la detacher (LISEZMOI.md du dossier partage), et apres le down : ``docker network rm dev-$Name`` |
 
 - Ports, sur Windows : voir UI_PORT et API_PORT dans ``.env``.
 - VS Code : Dev Containers: Attach to Running Container > $Name-dev-dev-1.

@@ -8,7 +8,7 @@ Dans la boîte, un agent :
 
 - **ne voit pas vos fichiers Windows**, car aucun dossier du PC n'y est monté ;
 - **ne sort sur Internet que vers une liste de sites autorisés** : paquets NuGet et npm, documentation, et les services de l'agent ;
-- **n'accède qu'à ses propres comptes** dans les services partagés (SQL Server, Postgres, Keycloak, OpenBao), s'il y est relié ;
+- **n'accède qu'à ses propres comptes** dans les services partagés (SQL Server, Postgres, Keycloak, OpenBao, SonarQube…), s'il y est relié ;
 - **n'a pas les droits d'administrateur** : utilisateur ordinaire, sans `sudo` ni accès à Docker.
 
 Le code vit dans un volume Docker, propre à chaque boîte. Vous le clonez à la main dans la boîte, puis vous le modifiez depuis VS Code, qui s'attache à la boîte.
@@ -127,6 +127,8 @@ Ce que fait le script :
 3. **Construit et démarre la boîte et sa passerelle.** La première fois, cela prend plusieurs minutes.
 4. **Contrôle l'isolation** (22 points).
 5. **Prépare la connexion VS Code** avec `configure_plugins_vscode.ps1`, puis affiche les adresses.
+
+Si le script s'arrête sur « Le réseau Docker dev-monprojet existe déjà, sans conteneur » : c'est le reste d'une ancienne boîte du même nom, reliée aux services partagés puis supprimée sans `docker network rm` (voir « Supprimer une boîte »). Si cette boîte n'existe plus, lancez `docker network rm dev-monprojet`, puis relancez `create_box.ps1`.
 
 Le dossier créé :
 
@@ -257,7 +259,7 @@ dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 - **Après un redémarrage du PC ou de Docker Desktop**, lancez `unseal.ps1` depuis `shared`. OpenBao se rescelle à chaque redémarrage de son conteneur.
 - **Keycloak émet ses jetons au nom de `http://localhost:<KC_PORT>`**, l'adresse vue par le navigateur Windows. L'API de la boîte lit les métadonnées par `http://keycloak:8080` et doit accepter l'émetteur `KEYCLOAK_ISSUER`.
 - **Le jeton OpenBao expire s'il n'est pas renouvelé pendant 32 jours.** Relancez alors `attach_box.ps1`.
-- **SonarQube demande environ 3 Go de mémoire** et une à deux minutes pour démarrer.
+- **SonarQube peut prendre jusqu'à 4 Go de mémoire** (plafond réglable par `SONAR_MEM_LIMIT` dans `shared\.env`, par exemple `3g`) et une à deux minutes pour démarrer.
 - **Détacher un service se fait à la main**, dans l'ordre donné par `shared\LISEZMOI.md`. `attach_box.ps1` refuse de retirer un service déjà relié.
 - **Sauvegardes** : pas de script. Utilisez SSMS (sauvegarde « copy-only ») ou `pg_dump` depuis Windows, et gardez les fichiers hors de Git.
 - **Ni `shared` ni ses `.env` ne doivent entrer dans une boîte ou dans un dépôt cloné dedans.**
@@ -318,6 +320,7 @@ Jamais de dossier Windows monté, de `docker.sock` ni de `privileged`. `create_s
     Secrets     = @('MONSERVICE_PASSWORD')          # générés dans .env s'ils manquent, jamais remplacés
     Requires    = @('postgres')                     # services installés avec lui
     Box         = @{ Port = 8080; Check = '/health' }   # accès des boîtes ; Check : 'tcp' ou un chemin HTTP qui répond 200
+                                                    # Box.Label (facultatif) : libellé du point de check.ps1, « <Label> joignable » par défaut
     Windows     = 'http://localhost:{port}'         # LISEZMOI.md : adresse depuis Windows
     FromBox     = 'http://monservice:8080'          # LISEZMOI.md : adresse depuis une boîte
     Admin       = 'admin, MONSERVICE_PASSWORD de .env'
@@ -922,8 +925,6 @@ En résumé : VS Code pour écrire, compiler et déboguer dans la boîte ; Visua
 
 ---
 
----
-
 ## Aide-mémoire Docker Compose
 
 Chaque commande se lance **dans le dossier indiqué** : celui de la boîte, ou `shared` pour les services partagés.
@@ -934,7 +935,7 @@ Chaque commande se lance **dans le dossier indiqué** : celui de la boîte, ou `
 |---|---|
 | `docker compose ps` | Conteneurs du dossier et leur état |
 | `docker compose logs -f` | Journaux en continu (`Ctrl+C` pour quitter) |
-| `docker compose logs sql` | Journaux de SQL Server (dans `shared` ; de même `postgres`, `keycloak`, `openbao`) |
+| `docker compose logs sql` | Journaux de SQL Server (dans `shared` ; de même `postgres`, `keycloak`, `openbao`, `sonarqube`) |
 | `docker compose logs gateway` | Journaux de la passerelle : sites acceptés ou refusés |
 | `docker ps -a` | Tous les conteneurs du poste |
 
@@ -967,6 +968,7 @@ Après un redémarrage du PC, tout repart seul (`restart: unless-stopped`) dès 
 | `docker compose config` | Affiche la configuration finale. Elle contient les secrets : ne la partagez pas |
 | `docker compose config --quiet` | Vérifie seulement que la configuration est valide |
 | `docker volume ls` | Volumes : `<boîte>-code`, `<boîte>-home`, `shared-<service>-data` |
+| `docker network ls --filter name=dev-` | Réseaux des boîtes reliées. Docker Desktop n'affiche pas les réseaux : seule la ligne de commande les montre |
 | `docker system df` | Place prise par Docker |
 | `docker builder prune` | Vide le cache de construction (sans toucher aux volumes) |
 
