@@ -11,7 +11,8 @@ param(
     [ValidateSet('none', 'github', 'ghe', 'azure', 'gitlab')][string]$Git = 'none',
     # ghe : mon-entreprise.ghe.com (obligatoire). gitlab : domaine d'un GitLab auto-heberge (defaut gitlab.com).
     [string]$GitHost = '',
-    # Ports sur Windows (127.0.0.1). 0 : premier port libre a partir de 4200 et 5075.
+    # Ports sur Windows (127.0.0.1), vises par le proxy par nom. 0 : premier port libre a partir de 4200 et 5075.
+    # Dans la boite, l application ecoute toujours sur 4200 et 5075.
     [int]$UiPort = 0,
     [int]$ApiPort = 0,
     # Pour vscode\launch.json et tasks.json, a copier dans le depot apres le clone.
@@ -75,7 +76,7 @@ if ($resume) {
 } else {
     Copy-Item -Recurse -Path (Join-Path $kit 'templates\app') -Destination $box
     # Scripts pour faire vivre la boite depuis son dossier.
-    foreach ($script in 'check.ps1', 'agents.ps1', 'configure_vscode.ps1', 'configure_plugins_vscode.ps1') {
+    foreach ($script in 'check.ps1', 'agents.ps1', 'proxy.ps1', 'configure_vscode.ps1', 'configure_plugins_vscode.ps1') {
         Copy-Item (Join-Path $kit $script) $box
     }
     New-Item -ItemType Directory -Path (Join-Path $box 'lib') | Out-Null
@@ -109,9 +110,7 @@ if ($resume) {
         Write-Lf $p ((Read-Text $p).
             Replace('__API_FOLDER__', $ApiProject).
             Replace('__API_PROJECT__', $ApiProject).
-            Replace('__UI_FOLDER__', $UiFolder).
-            Replace('__API_PORT__', "$ApiPort").
-            Replace('__UI_PORT__', "$UiPort"))
+            Replace('__UI_FOLDER__', $UiFolder))
     }
 
     Write-Lf (Join-Path $box '.gitignore') "# Secrets de la boite : jamais dans Git.`n.env`n*.env`n"
@@ -128,9 +127,11 @@ Boite isolee .NET + Node, creee par create_box.ps1. Tout se lance depuis ce doss
 | Controler l'isolation | ``powershell -ExecutionPolicy Bypass -File check.ps1`` |
 | Agents de code | ``powershell -ExecutionPolicy Bypass -File agents.ps1 -Agents claude`` (ou copilot, both, none) |
 | Regler VS Code (une fois par poste) | ``powershell -ExecutionPolicy Bypass -File configure_vscode.ps1`` |
-| Supprimer la boite | ``docker compose down --volumes --rmi local``, puis supprimer ce dossier. Si elle etait reliee aux services partages : d'abord la detacher (LISEZMOI.md du dossier partage), et apres le down : ``docker network rm dev-$Name`` |
+| Adresses par nom (a relancer si besoin) | ``powershell -ExecutionPolicy Bypass -File proxy.ps1`` |
+| Supprimer la boite | ``proxy.ps1 -Remove``, ``docker compose down --volumes --rmi local``, puis supprimer ce dossier. Si elle etait reliee aux services partages : d'abord la detacher (LISEZMOI.md du dossier partage), et apres le down : ``docker network rm dev-$Name`` |
 
-- Ports, sur Windows : voir UI_PORT et API_PORT dans ``.env``.
+- Dans la boite, l'application ecoute toujours sur 4200 (Angular) et 5075 (API), avec ``--host 0.0.0.0`` / ``--urls http://0.0.0.0:5075``.
+- Sur Windows : http://$Name.localhost (interface) et http://api.$Name.localhost (API). En secours : UI_PORT et API_PORT du ``.env``.
 - VS Code : Dev Containers: Attach to Running Container > $Name-dev-dev-1.
 - Sites ouverts a la boite : ``gateway\allowed-domains.txt``, puis ``docker compose up -d --build``.
 - ``.env`` contient des secrets : ne le versionnez pas.
@@ -146,6 +147,8 @@ Boite isolee .NET + Node, creee par create_box.ps1. Tout se lance depuis ce doss
 
 Write-Host '3/5 Boite et passerelle (plusieurs minutes la premiere fois)'
 Invoke-Checked $box { docker compose up -d --build } 'La boite ne demarre pas. Corrigez, puis relancez la meme commande.'
+$named = Register-BoxProxy $Name ([int](Get-EnvValue $envFile 'UI_PORT')) ([int](Get-EnvValue $envFile 'API_PORT'))
+if ($named) { Write-Host "OK   http://$Name.localhost et http://api.$Name.localhost" }
 
 Write-Host '4/5 Controle de l isolation'
 & (Join-Path $box 'check.ps1')
@@ -156,7 +159,12 @@ Write-Host '5/5 VS Code'
 $ui = Get-EnvValue $envFile 'UI_PORT'
 $api = Get-EnvValue $envFile 'API_PORT'
 Write-Host ''
-Write-Host "Boite prete : $box   (interface http://localhost:$ui, API http://localhost:$api)"
+if ($named) {
+    Write-Host "Boite prete : $box   (interface http://$Name.localhost, API http://api.$Name.localhost ; ou ports $ui et $api)"
+} else {
+    Write-Host "Boite prete : $box   (interface http://localhost:$ui, API http://localhost:$api)"
+}
+Write-Host "  Dans la boite : ng serve --host 0.0.0.0 --port 4200   et   dotnet run --urls http://0.0.0.0:5075"
 Write-Host "  Mode d emploi : $box\LISEZMOI.md"
 Write-Host "  VS Code       : Dev Containers: Attach to Running Container > $Name-dev-dev-1   (une fois par poste avant : configure_vscode.ps1)"
 Write-Host "  Agents        : agents.ps1 -Agents claude   (depuis $box)"

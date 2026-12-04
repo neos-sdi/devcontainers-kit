@@ -27,6 +27,8 @@ $internal = docker network inspect "dev-$Name" --format '{{.Internal}}'
 Test-Point 'reseau du projet sans Internet' ($internal -eq 'true')
 $ports = @(docker port "$Name-dev-gateway-1")
 Test-Point 'ports ouverts sur 127.0.0.1 seulement' ($ports.Count -gt 0 -and -not ($ports | Where-Object { $_ -notmatch '-> 127\.0\.0\.1:' }))
+$proxy = "$(docker ps --filter "name=^$ProxyContainer$" --format '{{.Ports}}')"
+if ($proxy) { Test-Point 'proxy par nom sur 127.0.0.1 seulement' ($proxy -notmatch '(^|[ ,])(0\.0\.0\.0|\[::\]|:::)') }
 # La passerelle a une route vers l'exterieur : elle ne doit pas joindre l'API Docker de Docker Desktop.
 docker exec "$Name-dev-gateway-1" sh -c 'socat -T 3 /dev/null TCP:192.168.65.7:2375,connect-timeout=3 >/dev/null 2>&1'
 Test-Point 'API Docker injoignable depuis la passerelle' ($LASTEXITCODE -ne 0)

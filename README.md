@@ -74,10 +74,10 @@ Les cloisonnements :
 | **Boîte ↔ autres boîtes** | Chaque boîte a son réseau interne (`dev-<boîte>`). Les boîtes ne se voient pas. |
 | **Boîte ↔ services partagés** | La boîte ne joint que les services qui lui sont reliés, par son réseau interne, avec des comptes limités à elle : base et login SQL `<boîte>_app`, base et rôle Postgres `<boîte>_app`, realm Keycloak `<boîte>`, chemin OpenBao `secret/<boîte>/*`, projet SonarQube `<boîte>`. |
 | **Boîte ↔ système** | Utilisateur `dev` sans `sudo`, aucun privilège Linux (`cap_drop: ALL`, `no-new-privileges`), pas d'accès à Docker. |
-| **Ports ↔ réseau local** | Tous les ports (interface, API, administration des services partagés) sont publiés sur `127.0.0.1` seulement. |
+| **Ports ↔ réseau local** | Tous les ports (interface, API, proxy par nom, administration des services partagés) sont publiés sur `127.0.0.1` seulement. |
 | **Secrets** | Les mots de passe du kit sont générés au hasard, rangés dans des fichiers `.env`, jamais affichés ni passés dans une ligne de commande. Ceux de l'application sont dans les user-secrets de la boîte (voir « Gérer les secrets de l'application »). |
 
-`check.ps1` contrôle ces frontières : 22 points, plus un par service partagé. Les scripts le lancent eux-mêmes à la fin de chaque changement.
+`check.ps1` contrôle ces frontières : 22 points, plus un pour le proxy par nom et un par service partagé. Les scripts le lancent eux-mêmes à la fin de chaque changement.
 
 ### Lancer un script
 
@@ -90,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File <script>.ps1 <paramètres>
 | Script | Se lance depuis |
 |---|---|
 | `create_box.ps1`, `create_shared.ps1` | le dossier du kit |
-| `check.ps1`, `agents.ps1`, `configure_vscode.ps1`, `configure_plugins_vscode.ps1` | le dossier d'une boîte |
+| `check.ps1`, `agents.ps1`, `proxy.ps1`, `configure_vscode.ps1`, `configure_plugins_vscode.ps1` | le dossier d'une boîte |
 | `attach_box.ps1`, `unseal.ps1` | le dossier des services partagés |
 
 Chaque script :
@@ -115,8 +115,8 @@ powershell -ExecutionPolicy Bypass -File create_box.ps1 -Name monprojet -Path C:
 | `-Path` | le dossier courant | Dossier parent où créer `<nom>\`. |
 | `-Git` | `none` | Domaine Git à ouvrir pour cloner : `github` (github.com), `ghe` (GitHub Enterprise, `*.ghe.com`), `azure` (dev.azure.com), `gitlab` (gitlab.com) ou `none`. |
 | `-GitHost` | | Avec `-Git ghe` : `mon-entreprise.ghe.com` (obligatoire), repris aussi pour Copilot (`GITHUB_HOST`). Avec `-Git gitlab` : domaine d'un GitLab auto-hébergé, `gitlab.com` par défaut. |
-| `-UiPort` | premier libre à partir de 4200 | Port de l'interface Angular sur Windows. |
-| `-ApiPort` | premier libre à partir de 5075 | Port de l'API sur Windows. |
+| `-UiPort` | premier libre à partir de 4200 | Port de l'interface Angular sur Windows, visé par le proxy par nom. Dans la boîte, c'est toujours 4200. |
+| `-ApiPort` | premier libre à partir de 5075 | Port de l'API sur Windows, visé par le proxy par nom. Dans la boîte, c'est toujours 5075. |
 | `-ApiProject` | `MonProjet.Api` | Dossier et nom du projet API, pour `vscode\launch.json`. |
 | `-UiFolder` | `mon-ui` | Dossier Angular, pour `vscode\launch.json`. |
 
@@ -124,7 +124,7 @@ Ce que fait le script :
 
 1. **Vérifie** que le dossier et les noms Docker sont libres et que les ports sont disponibles.
 2. **Crée `C:\dev\monprojet`** à partir du modèle, avec ses scripts et son `.env` (ports, jetons).
-3. **Construit et démarre la boîte et sa passerelle.** La première fois, cela prend plusieurs minutes.
+3. **Construit et démarre la boîte et sa passerelle.** La première fois, cela prend plusieurs minutes. Publie ensuite la boîte sous `http://monprojet.localhost` (voir « Lancer l'application »).
 4. **Contrôle l'isolation** (22 points).
 5. **Prépare la connexion VS Code** avec `configure_plugins_vscode.ps1`, puis affiche les adresses.
 
@@ -140,7 +140,7 @@ monprojet\
   agents\                   Claude Code, GitHub Copilot (activés par agents.ps1)
   vscode\                   launch.json, tasks.json à copier dans le dépôt
   .env  .gitignore          ports et jetons : secret, ignoré par Git
-  check.ps1  agents.ps1  configure_vscode.ps1  configure_plugins_vscode.ps1  lib\
+  check.ps1  agents.ps1  proxy.ps1  configure_vscode.ps1  configure_plugins_vscode.ps1  lib\
   shared.yaml               accès aux services partagés (ajouté par attach_box.ps1)
 ```
 
@@ -383,7 +383,7 @@ Protégez `main` côté serveur, pour qu'un agent ne puisse pas y pousser direct
 - sur Azure DevOps, avec une stratégie de branche ;
 - sur GitLab, avec une branche protégée (*Allowed to push and merge* : *No one*).
 
-Ensuite : « Gérer les secrets de l'application », puis « Lancer l'application sur les bons ports ».
+Ensuite : « Gérer les secrets de l'application », puis « Lancer l'application ».
 
 ## Gérer les secrets de l'application
 
@@ -444,28 +444,27 @@ Les user-secrets ne sont lus que si `ASPNETCORE_ENVIRONMENT=Development`. C'est 
 - **Pas de secret dans le front Angular.** Tout ce qui est dans le bundle est visible dans le navigateur. Faites passer l'appel par l'API.
 - **Les autres jetons** ont leur place ailleurs : jeton Git, voir « Cloner le dépôt » ; jeton de flux de paquets, voir « Utiliser un flux de paquets privé » ; jeton Copilot, dans le `.env` de la boîte via `agents.ps1`.
 
-## Lancer l'application sur les bons ports
+## Lancer l'application
 
-Depuis Windows, on n'atteint la boîte que par deux ports, publiés sur `127.0.0.1` par la passerelle. Leurs numéros sont dans le `.env` de la boîte :
+Dans **toutes** les boîtes, l'application écoute sur les mêmes ports : **4200** pour Angular, **5075** pour l'API. Sur Windows, on l'ouvre par le **nom de la boîte** :
 
-| Variable | Pour | Adresse dans le navigateur Windows |
-|---|---|---|
-| `UI_PORT` | l'interface Angular | `http://localhost:<UI_PORT>` |
-| `API_PORT` | l'API .NET | `http://localhost:<API_PORT>` |
+| Pour | Dans la boîte | Dans le navigateur Windows | En secours |
+|---|---|---|---|
+| l'interface Angular | `0.0.0.0:4200` | `http://monprojet.localhost` | `http://localhost:<UI_PORT>` |
+| l'API .NET | `0.0.0.0:5075` | `http://api.monprojet.localhost` | `http://localhost:<API_PORT>` |
 
 ```
- navigateur ──► 127.0.0.1:UI_PORT ──► passerelle ──► dev:UI_PORT  (ng serve)
-            ──► 127.0.0.1:API_PORT ─► passerelle ──► dev:API_PORT (dotnet run)
+ navigateur ──► monprojet.localhost ──► proxy (127.0.0.1:80) ──► 127.0.0.1:UI_PORT ──► passerelle ──► dev:4200 (ng serve)
+            ──► api.monprojet.localhost ─────────────────────► 127.0.0.1:API_PORT ─► passerelle ──► dev:5075 (dotnet run)
 ```
 
-La passerelle est un autre conteneur. Elle transmet au **même numéro de port** dans la boîte. Une application n'est donc visible depuis Windows que si elle respecte **deux règles** :
-
-1. **le port** est exactement `UI_PORT` ou `API_PORT` ;
-2. **l'adresse d'écoute** est `0.0.0.0`. Avec `localhost`, la valeur par défaut d'Angular et de .NET, elle n'accepte que les connexions venues de la boîte elle-même, et la passerelle est refusée.
+- **Le proxy par nom** est un conteneur Caddy, `devkit-proxy`, partagé par toutes les boîtes du poste et publié sur `127.0.0.1:80`. `create_box.ps1` y inscrit chaque boîte. Les navigateurs envoient déjà `*.localhost` vers `127.0.0.1`, sans fichier `hosts`. (PowerShell, lui, ne résout pas ces noms : `Invoke-WebRequest http://monprojet.localhost` échoue, `curl.exe` fonctionne.)
+- **`UI_PORT` et `API_PORT`** du `.env` sont les ports Windows de la boîte, choisis à la création pour ne pas se chevaucher. Le proxy les vise. Vous n'avez plus à les connaître, sauf si le port 80 est pris sur le poste : `create_box.ps1` le signale, et il reste ces ports.
+- **Une application n'est visible depuis Windows que si elle écoute sur `0.0.0.0`.** Avec `localhost`, la valeur par défaut d'Angular et de .NET, elle n'accepte que les connexions venues de la boîte elle-même, et la passerelle est refusée.
 
 ### Commandes
 
-Dans un terminal de la boîte, en remplaçant les ports par ceux du `.env` :
+Dans un terminal de la boîte, les mêmes dans toutes les boîtes :
 
 ```bash
 # Interface Angular
@@ -477,16 +476,17 @@ cd /workspace/<depot>/<ProjetApi>
 dotnet run --urls http://0.0.0.0:5075
 ```
 
-Avec VS Code, la configuration F5 « API + Angular » du kit passe déjà ces options. Copiez `C:\dev\monprojet\vscode\launch.json` et `tasks.json` dans le `.vscode\` du dépôt. Les ports y sont remplis à la création de la boîte. Vérifiez les noms de dossier et de projet.
+Avec VS Code, la configuration F5 « API + Angular » du kit passe déjà ces options. Copiez `C:\dev\monprojet\vscode\launch.json` et `tasks.json` dans le `.vscode\` du dépôt. Vérifiez les noms de dossier et de projet.
 
-Évitez d'écrire `0.0.0.0` et ces ports dans `angular.json` ou `launchSettings.json` : ces fichiers sont versionnés, et le réglage s'appliquerait aussi aux collègues qui travaillent hors boîte. Passez-les en ligne de commande ou par F5.
+Comme les ports sont les mêmes partout, vous pouvez aussi les écrire dans un script `npm` du dépôt (`"box": "ng serve --host 0.0.0.0 --port 4200"`). Évitez en revanche `0.0.0.0` dans `angular.json` ou `launchSettings.json` : ces fichiers servent aussi aux collègues qui travaillent hors boîte.
 
 ### Le front qui appelle l'API
 
-Le navigateur tourne sur Windows. L'adresse de l'API vue par le front est donc `http://localhost:<API_PORT>`, en **http** : la passerelle ne transmet pas les ports HTTPS de .NET (7xxx).
+Le navigateur tourne sur Windows, en **http** : ni le proxy ni la passerelle ne transmettent les ports HTTPS de .NET (7xxx).
 
-- **Le plus simple** : un proxy Angular. Le navigateur ne parle qu'à `UI_PORT`, et `ng serve` relaie les appels vers l'API, dans la boîte. Il n'y a pas de règle CORS à prévoir. Dans `proxy.conf.json` : `"/api": { "target": "http://localhost:5075" }`.
-- **Sinon**, si le front appelle l'API en direct (`environment.ts`) : mettez `http://localhost:<API_PORT>` et autorisez l'origine `http://localhost:<UI_PORT>` dans la politique CORS de l'API.
+- **Le plus simple** : un proxy Angular. Le navigateur ne parle qu'à `monprojet.localhost`, et `ng serve` relaie les appels vers l'API, dans la boîte. Il n'y a pas de règle CORS à prévoir. Dans `proxy.conf.json` : `"/api": { "target": "http://localhost:5075" }`.
+- **Sinon**, si le front appelle l'API en direct (`environment.ts`) : mettez `http://api.monprojet.localhost` et autorisez l'origine `http://monprojet.localhost` dans la politique CORS de l'API.
+- **Keycloak** : déclarez `http://monprojet.localhost/*` dans les *Valid redirect URIs* du client, et `http://monprojet.localhost` dans ses *Web origins*. L'adresse de retour (`redirect_uri`) de l'application doit être la même.
 
 ### Ça ne répond pas ?
 
@@ -499,11 +499,28 @@ curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' http://dev:4200
 | Résultat | Signification |
 |---|---|
 | Un code HTTP (200, 403, 404, 500…) | L'application écoute au bon endroit. Le problème est ailleurs : URL, front, CORS. |
-| `Connection refused` | Rien n'écoute sur ce port avec `0.0.0.0`. Vérifiez le port et `--host 0.0.0.0` / `--urls http://0.0.0.0:...`. |
+| `Connection refused` | Rien n'écoute sur ce port avec `0.0.0.0`. Vérifiez `--host 0.0.0.0 --port 4200` / `--urls http://0.0.0.0:5075`. |
 
-Pour voir sur quels ports l'application écoute vraiment, regardez son message de démarrage : `Local: http://localhost:4200/` pour Angular, `Now listening on: http://...` pour .NET. Si on y lit `localhost` ou un autre port que ceux du `.env`, c'est la cause.
+Pour voir où l'application écoute vraiment, regardez son message de démarrage : `Local: http://localhost:4200/` pour Angular, `Now listening on: http://...` pour .NET. Si on y lit `localhost` seul, ou un autre port que 4200 ou 5075, c'est la cause.
 
-Pour changer `UI_PORT` ou `API_PORT` : modifiez `.env`, puis `docker compose up -d` depuis le dossier de la boîte. Seule la passerelle est recréée. Le nouveau port doit être libre sur Windows. Reportez-le aussi dans le `launch.json` du dépôt.
+Côté Windows :
+
+| Symptôme sur `http://monprojet.localhost` | Cause |
+|---|---|
+| « Aucune boîte publiée sous ce nom » | La boîte n'est pas inscrite au proxy. Depuis son dossier : `powershell -ExecutionPolicy Bypass -File proxy.ps1`. |
+| `502` | Le proxy est là, mais rien ne répond derrière : application arrêtée, ou boîte arrêtée. |
+| Le navigateur ne joint rien | Proxy arrêté : relancez `proxy.ps1`, qui le redémarre. |
+
+Pour changer `UI_PORT` ou `API_PORT` : modifiez `.env`, `docker compose up -d` puis `proxy.ps1`, depuis le dossier de la boîte. Seule la passerelle est recréée. Le nouveau port doit être libre sur Windows.
+
+### Boîte créée avant les ports fixes
+
+Une boîte créée avec une version antérieure du kit transmet au même numéro de port (`dev:<UI_PORT>`). Pour la passer aux ports fixes, depuis son dossier :
+
+1. Dans `compose.yaml`, service `gateway` : retirez le bloc `environment` (`UI_PORT`, `API_PORT`) et remplacez les deux ports par `"127.0.0.1:${UI_PORT}:4200"` et `"127.0.0.1:${API_PORT}:5075"`.
+2. Copiez depuis le kit `kit\templates\app\gateway\Dockerfile` vers `gateway\`, `kit\lib\common.ps1` vers `lib\`, `kit\check.ps1` et `kit\proxy.ps1` vers le dossier de la boîte.
+3. Dans `vscode\launch.json` (et le `.vscode\` du dépôt) : `--port 4200` et `--urls http://0.0.0.0:5075`.
+4. `docker compose up -d --build gateway`, puis `proxy.ps1` et `check.ps1`.
 
 ## Ajouter ou retirer un agent de code
 
@@ -686,7 +703,7 @@ Dans sa boîte, l'agent peut tout faire : c'est voulu. Les vrais risques sont ai
 **Une fois par poste**
 
 - [ ] **Docker Desktop à jour**, et le réglage *Expose daemon on tcp://localhost:2375 without TLS* **désactivé**. `check.ps1` vérifie les deux.
-- [ ] **Un profil de navigateur dédié** pour `localhost:<UiPort>` et `localhost:<ApiPort>`, sans vos comptes connectés. Le front écrit par l'agent s'exécute dans votre navigateur Windows. De plus, les cookies de `localhost` sont communs à tous les ports, donc à toutes les boîtes.
+- [ ] **Un profil de navigateur dédié** pour `*.localhost` et `localhost:<port>`, sans vos comptes connectés. Le front écrit par l'agent s'exécute dans votre navigateur Windows. Les adresses par nom séparent les cookies d'une boîte à l'autre ; ceux de `localhost:<port>` restent communs à tous les ports, donc à toutes les boîtes.
 
 **À chaque session VS Code dans la boîte**
 
@@ -819,6 +836,7 @@ Irréversible : le code non poussé est perdu. Depuis le dossier de la boîte :
 3. **Supprimez la boîte, ses volumes et ses images :**
 
    ```powershell
+   powershell -ExecutionPolicy Bypass -File proxy.ps1 -Remove
    docker compose down --volumes --rmi local
    ```
 
@@ -886,7 +904,7 @@ C# Dev Kit n'est pas installé d'office : sa licence passe par un compte Microso
 
 En bas à gauche, VS Code affiche alors `Container monprojet-dev-dev-1`. Dans la vue Extensions, les extensions de code doivent apparaître sous « Container … - Installed », jamais sous « Local ». Une extension ajoutée à la main se met toujours avec **Install in Container**.
 
-**Lancement.** Copiez `vscode\launch.json` et `tasks.json` dans le `.vscode\` du dépôt. **F5** › « API + Angular » lance l'API et l'interface dans la boîte, sur les bons ports. Ouvrez ensuite `http://localhost:<UiPort>` dans votre navigateur Windows. Si rien ne répond, voir « Lancer l'application sur les bons ports ».
+**Lancement.** Copiez `vscode\launch.json` et `tasks.json` dans le `.vscode\` du dépôt. **F5** › « API + Angular » lance l'API et l'interface dans la boîte, sur les bons ports. Ouvrez ensuite `http://monprojet.localhost` dans votre navigateur Windows. Si rien ne répond, voir « Lancer l'application ».
 
 Vous pouvez ouvrir plusieurs fenêtres VS Code sur la même boîte. Chacune peut avoir sa propre session Claude Code.
 
@@ -898,7 +916,7 @@ Vous pouvez ouvrir plusieurs fenêtres VS Code sur la même boîte. Chacune peut
 | **Connexions transmises par VS Code** | Si vous vous connectez à un compte dans VS Code, par exemple GitHub pour Copilot Chat, VS Code peut transmettre ce jeton aux extensions de la boîte. N'y connectez que des comptes aux droits limités. |
 | **Sites des extensions** | Une extension qui appelle un service (Copilot, Claude, SonarQube…) passe par la passerelle. Il faut ouvrir son domaine (voir « Ouvrir un site à la boîte »). Sinon, elle échoue sans toujours dire pourquoi. |
 | **Fichiers du dépôt écrits par un agent** | Un agent peut modifier `.vscode/tasks.json` ou `launch.json`. Ces tâches s'exécutent dans la boîte, pas sur Windows, mais relisez-les avant de lancer F5 ou une tâche. Gardez la confiance de l'espace de travail (*Workspace Trust*) activée. |
-| **Ports** | Seuls l'interface et l'API (`UiPort`, `ApiPort`) arrivent jusqu'à Windows, par la passerelle. Un autre port de la boîte demande un transfert manuel (vue *Ports*), qui reste limité à votre poste. |
+| **Ports** | Seuls l'interface (4200) et l'API (5075) arrivent jusqu'à Windows, par la passerelle. Un autre port de la boîte demande un transfert manuel (vue *Ports*), qui reste limité à votre poste. |
 | **Reconstruction** | `agents.ps1` et `docker compose up -d --build` recréent la boîte. VS Code se déconnecte et demande de recharger la fenêtre. Le code et les extensions sont gardés dans les volumes. |
 | **Le code n'est pas sur Windows** | Il est dans le volume `<boîte>-code`. On le récupère par Git (push) ou par `docker compose cp`. Pas d'explorateur Windows ni d'outil Windows directement sur les fichiers. |
 
@@ -911,7 +929,7 @@ Ce qui fonctionne sans casser l'isolation :
 | Usage | Comment |
 |---|---|
 | **Base de données** | *Affichage › Explorateur d'objets SQL Server* › *Ajouter SQL Server* : serveur `127.0.0.1,<SQL_PORT>` des services partagés, authentification SQL Server, puis cocher *Faire confiance au certificat du serveur*. Utilisez le compte `<boîte>_app` (mot de passe : `APP_SQL_PASSWORD` du `.env` de la boîte) plutôt que `sa`. |
-| **Appeler l'API** | Un fichier `.http`, ou le navigateur, sur `http://localhost:<ApiPort>`, qui passe par la passerelle. |
+| **Appeler l'API** | Un fichier `.http`, ou le navigateur, sur `http://api.<boîte>.localhost`, qui passe par la passerelle. |
 | **Relire le code** | Sur le site du dépôt (pull request GitHub ou Azure DevOps), pas dans Visual Studio : voir ci-dessous. |
 
 À éviter, parce que cela casse l'isolation :
