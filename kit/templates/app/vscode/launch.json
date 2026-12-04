@@ -7,7 +7,7 @@
       "request": "launch",
       "preLaunchTask": "build-api",
       "program": "${workspaceFolder}/__API_FOLDER__/bin/Debug/net10.0/__API_PROJECT__.dll",
-      "args": ["--urls", "http://0.0.0.0:__API_PORT__"],
+      "args": ["--urls", "http://0.0.0.0:5075"],
       "cwd": "${workspaceFolder}/__API_FOLDER__",
       "launchSettingsProfile": "http",
       "console": "internalConsole"
@@ -16,7 +16,7 @@
       "name": "Angular",
       "type": "node-terminal",
       "request": "launch",
-      "command": "NG_CLI_ANALYTICS=false npm start -- --host 0.0.0.0 --port __UI_PORT__",
+      "command": "NG_CLI_ANALYTICS=false npm start -- --host 0.0.0.0 --port 4200",
       "cwd": "${workspaceFolder}/__UI_FOLDER__"
     }
   ],
