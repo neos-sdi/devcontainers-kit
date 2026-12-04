@@ -202,3 +202,91 @@ function Send-ToCommand([string]$Text, [scriptblock]$Command) {
         if ($previous) { try { [Console]::InputEncoding = $previous } catch { } }
     }
 }
+
+# Proxy par nom, partage par toutes les boites du poste : http://<boite>.localhost (interface) et
+# http://api.<boite>.localhost (API), sur 127.0.0.1:80. Il relaie vers les ports Windows de la boite.
+# Navigateurs : *.localhost pointe deja vers 127.0.0.1, sans fichier hosts.
+$ProxyContainer = 'devkit-proxy'
+$ProxyImage = 'caddy:2.11.4-alpine'
+
+function Copy-ToProxy([string]$Text, [string]$Target) {
+    $tmp = [IO.Path]::GetTempFileName()
+    try {
+        Write-Lf $tmp $Text
+        docker cp $tmp "${ProxyContainer}:$Target" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Copie vers le proxy impossible ($Target)." }
+    } finally {
+        Remove-Item $tmp -ErrorAction SilentlyContinue
+    }
+}
+
+# Configuration commune : les boites sont dans sites/*.caddy ; un nom inconnu recoit une explication.
+function Write-ProxyConfig {
+    Copy-ToProxy @"
+{
+	http_port 8080
+	auto_https off
+}
+
+import /etc/caddy/sites/*.caddy
+
+:8080 {
+	respond "Aucune boite publiee sous ce nom. Depuis le dossier de la boite : powershell -ExecutionPolicy Bypass -File proxy.ps1" 404
+}
+"@ '/etc/caddy/Caddyfile'
+}
+
+# Demarre le proxy, ou le cree s'il n'existe pas. $false si le port 80 est pris par autre chose.
+function Start-NameProxy {
+    $state = "$(docker ps -a --filter "name=^$ProxyContainer$" --format '{{.State}}')"
+    if ($state -eq 'running') { return $true }
+    if ($state) {
+        docker start $ProxyContainer | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Le proxy $ProxyContainer ne demarre pas : docker logs $ProxyContainer" }
+        return $true
+    }
+    if ((Get-ReservedPorts) -contains 80) {
+        Write-Host "ATTENTION port 80 deja pris sur ce poste : pas d'adresse par nom, utilisez les ports du .env." -ForegroundColor Yellow
+        return $false
+    }
+    docker create --name $ProxyContainer --restart unless-stopped -p 127.0.0.1:80:8080 `
+        --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges:true --memory 128m `
+        -v devkit-proxy-sites:/etc/caddy/sites -v devkit-proxy-data:/data $ProxyImage | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Creation du proxy $ProxyContainer impossible." }
+    Write-ProxyConfig
+    docker start $ProxyContainer | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Le proxy $ProxyContainer ne demarre pas : docker logs $ProxyContainer" }
+    return $true
+}
+
+function Update-NameProxy {
+    # Caddy ecrit son journal sur stderr : sans ceci, PowerShell 5.1 le prendrait pour une erreur.
+    $ErrorActionPreference = 'Continue'
+    docker exec $ProxyContainer caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "Le proxy refuse sa configuration : docker logs $ProxyContainer" }
+}
+
+# Publie la boite sous son nom. $false si le proxy n'a pas pu demarrer.
+function Register-BoxProxy([string]$Name, [int]$UiPort, [int]$ApiPort) {
+    Assert-ProjectName $Name
+    if (-not (Start-NameProxy)) { return $false }
+    Write-ProxyConfig
+    Copy-ToProxy @"
+# Boite $Name (proxy.ps1)
+http://$Name.localhost {
+	reverse_proxy host.docker.internal:$UiPort
+}
+http://api.$Name.localhost {
+	reverse_proxy host.docker.internal:$ApiPort
+}
+"@ "/etc/caddy/sites/$Name.caddy"
+    Update-NameProxy
+    return $true
+}
+
+function Unregister-BoxProxy([string]$Name) {
+    Assert-ProjectName $Name
+    if ("$(docker ps --filter "name=^$ProxyContainer$" --format '{{.State}}')" -ne 'running') { return }
+    docker exec $ProxyContainer rm -f "/etc/caddy/sites/$Name.caddy"
+    Update-NameProxy
+}
