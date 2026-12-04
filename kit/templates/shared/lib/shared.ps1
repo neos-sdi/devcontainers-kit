@@ -6,7 +6,7 @@ function Get-SharedServices([string]$Dir) {
     return @((Get-EnvValue (Join-Path $Dir '.env') 'SERVICES') -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 
-# Description d'un service : <ServicesDir>\<nom>\service.psd1 (format : README du kit, « Ajouter un service au catalogue »).
+# Description d'un service : <ServicesDir>\<nom>\service.psd1 (format : docs/catalogue.md du kit).
 function Get-ServiceInfo([string]$ServicesDir, [string]$Name) {
     if ($Name -cnotmatch '^[a-z][a-z0-9-]{0,30}$') { throw "Nom de service refuse : $Name (minuscules, chiffres et tirets)." }
     $file = Join-Path $ServicesDir "$Name\service.psd1"
