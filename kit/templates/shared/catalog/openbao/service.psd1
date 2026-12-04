@@ -1,4 +1,4 @@
-# Description du service pour create_shared.ps1 et attach_box.ps1 (voir README du kit : « Ajouter un service au catalogue »).
+# Description du service pour create_shared.ps1 et attach_box.ps1 (voir docs/catalogue.md du kit).
 @{
     Label       = 'OpenBao'
     Description = 'OpenBao 2.7 (coffre de secrets) : une policy et un jeton par boite'

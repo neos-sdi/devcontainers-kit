@@ -1,4 +1,4 @@
-# Description du service pour create_shared.ps1 et attach_box.ps1 (voir README du kit : « Ajouter un service au catalogue »).
+# Description du service pour create_shared.ps1 et attach_box.ps1 (voir docs/catalogue.md du kit).
 @{
     Label       = 'Postgres'
     Description = 'PostgreSQL 17 : une base et un role par boite'
