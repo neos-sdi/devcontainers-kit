@@ -13,7 +13,7 @@ Sans `-Services`, le script affiche le catalogue et demande lesquels installer, 
 | Service | Image | Depuis une boîte reliée | Depuis Windows |
 |---|---|---|---|
 | `sql` : SQL Server 2022 Developer | `mssql/server:2022-CU28` | `sql,1433` | `127.0.0.1,<SQL_PORT>` (14333 et suivants) |
-| `postgres` : PostgreSQL 17 | `postgres:17.12` | `postgres:5432` | `127.0.0.1:<PG_PORT>` (15432 et suivants) |
+| `postgres` : PostgreSQL 17, avec pgAdmin | `postgres:17.12` | `postgres:5432` | `127.0.0.1:<PG_PORT>` (15432 et suivants) |
 | `keycloak` : Keycloak 26 (mode développement) | `keycloak:26.8.2` | `http://keycloak:8080` | `http://localhost:<KC_PORT>` (18080 et suivants) |
 | `openbao` : OpenBao 2 | `openbao:2.7.3` | `http://openbao:8200` | `http://localhost:<BAO_PORT>` (18200 et suivants) |
 | `sonarqube` : SonarQube Community Build (ajoute `postgres`) | `sonarqube:26.11-community` | `http://sonarqube:9000` | `http://localhost:<SONAR_PORT>` (19000 et suivants) |
@@ -26,12 +26,17 @@ Sans `-Services`, le script affiche le catalogue et demande lesquels installer, 
 | `-Add` | | Services à ajouter à un dossier existant : `create_shared.ps1 -Path C:\dev -Add sonarqube`. Les secrets, les données et les boîtes reliées sont gardés. |
 | `-Ports` | premier libre | Ports d'administration sur Windows (`127.0.0.1`), par service : `sql=14400,sonarqube=19100`. |
 
-Les mots de passe d'administration sont générés dans `shared\.env` : `sa` pour SQL Server, `postgres` pour Postgres, `admin` pour Keycloak et SonarQube, et, pour OpenBao, la clé de descellement et le jeton root. À la première installation :
+Les mots de passe d'administration sont générés dans `shared\.env` : `sa` pour SQL Server, `postgres` pour Postgres, `admin@example.com` pour pgAdmin, `admin` pour Keycloak et SonarQube, et, pour OpenBao, la clé de descellement et le jeton root. À la première installation :
 
 - OpenBao est initialisé, descellé, et son moteur `secret/` (kv v2) est activé ;
 - SonarQube reçoit sa base dans Postgres, le mot de passe par défaut d'`admin` est remplacé, et la connexion est exigée pour tout consulter.
 
 Pour administrer SQL Server avec SSMS ou Azure Data Studio : serveur `127.0.0.1,<SQL_PORT>`, compte `sa` avec `MSSQL_SA_PASSWORD` de `shared\.env`, et cocher « Faire confiance au certificat du serveur ».
+
+**pgAdmin est installé avec Postgres**, sur `http://localhost:15050` : compte `admin@example.com`, mot de passe `PGADMIN_PASSWORD` de `shared\.env`. La connexion « Postgres partage » y est déjà déclarée et ne demande pas le mot de passe de `postgres`. Qui se connecte à pgAdmin accède donc à toutes les bases ; aucune boîte ne peut le joindre.
+
+- Si le port 15050 est pris (second dossier partagé, par exemple), donnez-en un autre avec `PGADMIN_PORT` : dans `shared\.env` pour un dossier existant, ou en variable d'environnement au premier lancement.
+- Un dossier créé avant l'ajout de pgAdmin garde son `services\postgres\compose.yaml` : pour obtenir pgAdmin, reportez-y la version du catalogue, puis relancez `create_shared.ps1`.
 
 Le dossier créé :
 
