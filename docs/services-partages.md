@@ -12,7 +12,7 @@ Sans `-Services`, le script affiche le catalogue et demande lesquels installer, 
 
 | Service | Image | Depuis une boîte reliée | Depuis Windows |
 |---|---|---|---|
-| `sql` : SQL Server 2022 Developer | `mssql/server:2022-CU28` | `sql,1433` | `127.0.0.1,<SQL_PORT>` (14333 et suivants) |
+| `sql` : SQL Server 2022 Developer | `mssql/server:2022-CU27-GDR2` | `sql,1433` | `127.0.0.1,<SQL_PORT>` (14333 et suivants) |
 | `postgres` : PostgreSQL 17, avec pgAdmin | `postgres:17.12` | `postgres:5432` | `127.0.0.1:<PG_PORT>` (15432 et suivants) |
 | `keycloak` : Keycloak 26 (mode développement) | `keycloak:26.8.2` | `http://keycloak:8080` | `http://localhost:<KC_PORT>` (18080 et suivants) |
 | `openbao` : OpenBao 2 | `openbao:2.7.3` | `http://openbao:8200` | `http://localhost:<BAO_PORT>` (18200 et suivants) |
