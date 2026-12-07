@@ -107,6 +107,7 @@ Chaque script :
 | Me connecter avec VS Code ou Visual Studio | [docs/ides.md](docs/ides.md) |
 | Gérer les secrets de l'application | [docs/secrets.md](docs/secrets.md) |
 | Lancer l'application, dépanner les ports | [docs/application.md](docs/application.md) |
+| Développer une application Electron | [docs/electron.md](docs/electron.md) |
 | Partager une base ou un fournisseur d'identité entre boîtes | [docs/services-partages.md](docs/services-partages.md) |
 | Ajouter un service au catalogue | [docs/catalogue.md](docs/catalogue.md) |
 | Installer Claude Code ou GitHub Copilot, sécuriser une boîte | [docs/agents.md](docs/agents.md) |
