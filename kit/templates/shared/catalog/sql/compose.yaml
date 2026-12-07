@@ -1,7 +1,7 @@
 # SQL Server 2022 Developer. Une base et un compte <boite>_app par boite (attach_box.ps1).
 services:
   sql:
-    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
     hostname: sql
     restart: unless-stopped
     environment:
